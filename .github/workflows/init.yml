@@ -1,0 +1,37 @@
+name: init-image
+on: [push, workflow_dispatch]
+jobs:
+  init:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends wine wine32:i386 xvfb xauth gdb mesa-utils libgl1 libglx-mesa0 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386
+      - name: Capture
+        run: |
+          mkdir game && unzip -q game_data.zip -d game
+          export WINEPREFIX=$HOME/pfx WINEDLLOVERRIDES="mscoree,mshtml=" LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe WINEDEBUG=-all
+          wineboot -i || true
+          Xvfb :99 -screen 0 1024x768x24 +extension GLX +render -noreset &
+          sleep 3
+          export DISPLAY=:99
+          wine reg add 'HKCU\Software\Wine\Explorer' /v Desktop /d Default /f || true
+          wine reg add 'HKCU\Software\Wine\Explorer\Desktops' /v Default /d 1024x768 /f || true
+          cd game
+          sudo sysctl -w kernel.yama.ptrace_scope=0 || true
+          WINE=$(which wine)
+          echo "wine=$WINE"; file $(readlink -f $WINE) || true
+          timeout 240 sudo -E env DISPLAY=:99 WINEPREFIX=$WINEPREFIX LIBGL_ALWAYS_SOFTWARE=1 WINEDEBUG=-all gdb -batch -x ../tools/cmds.gdb --args $WINE hamsterball.exe > ../gdb.log 2>&1 || true
+          tail -30 ../gdb.log
+          ls -la /tmp/init.bin || true
+          cp /tmp/init.bin ../init.bin || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: init
+          path: |
+            init.bin
+            gdb.log
