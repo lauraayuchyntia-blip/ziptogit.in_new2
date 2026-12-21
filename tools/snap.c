@@ -20,8 +20,8 @@ int main(int argc,char**argv){const char*out=argc>1?argv[1]:"init.bin";double tm
  struct timespec t0;clock_gettime(CLOCK_MONOTONIC,&t0);pid_t p=0;
  while(!p){p=find();usleep(1000);struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);if(t.tv_sec-t0.tv_sec>tmax){fprintf(stderr,"no process\n");return 2;}}
  fprintf(stderr,"found pid %d\n",p);
- unsigned char mark[7]={0x6a,0x60,0x68,0x60,0x27,0x4e,0x00},b[7];long polls=0;
- for(;;){polls++;if(rd(p,0x4cb47e,b,7)&&!memcmp(b,mark,7))break;
+ unsigned char mark[11]={'s','h','a','d','o','w','.','p','n','g',0},b[11];long polls=0;
+ for(;;){polls++;if(rd(p,0x50ba28,b,11)&&!memcmp(b,mark,11))break;
   if(kill(p,0)){fprintf(stderr,"process gone\n");return 3;}}
  kill(p,SIGSTOP);fprintf(stderr,"stopped after %ld polls\n",polls);
  size_t n=0x5a6000-0x400000;unsigned char*img=malloc(n);
@@ -30,4 +30,4 @@ int main(int argc,char**argv){const char*out=argc>1?argv[1]:"init.bin";double tm
  fprintf(stderr,"cookie=%08x  [510780]=%08x  shadow=%.10s\n",cookie,crt,img+0x10ba28);
  FILE*f=fopen(out,"wb");fwrite(img,1,n,f);fclose(f);
  kill(p,SIGKILL);
- return (cookie==0&&crt==0)?0:1;}
+ return (cookie==0&&crt==0&&!memcmp(img+0x10ba28,mark,11))?0:1;}
