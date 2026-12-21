@@ -9,7 +9,7 @@ jobs:
         run: |
           sudo dpkg --add-architecture i386
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends wine wine32:i386 xvfb xauth gdb mesa-utils libgl1 libglx-mesa0 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386
+          sudo apt-get install -y --no-install-recommends wine wine32:i386 xvfb xauth mesa-utils libgl1 libglx-mesa0 libgl1-mesa-dri libgl1:i386 libgl1-mesa-dri:i386 libglx-mesa0:i386
       - name: Capture
         run: |
           mkdir game && unzip -q game_data.zip -d game
@@ -20,20 +20,24 @@ jobs:
           export DISPLAY=:99
           wine reg add 'HKCU\Software\Wine\Explorer' /v Desktop /d Default /f || true
           wine reg add 'HKCU\Software\Wine\Explorer\Desktops' /v Default /d 1024x768 /f || true
-          cd game
           sudo sysctl -w kernel.yama.ptrace_scope=0 || true
-          WINE=$(ls /usr/lib/wine/wine /usr/lib/i386-linux-gnu/wine/wine /usr/lib/wine/wine32 2>/dev/null | head -1)
-          echo "wine=$WINE"; ls -la /usr/lib/wine /usr/lib/i386-linux-gnu/wine 2>&1 | head -20; file $WINE || true
-          export WINELOADER=$WINE
-          timeout 240 env DISPLAY=:99 WINELOADER=$WINE WINEPREFIX=$WINEPREFIX LIBGL_ALWAYS_SOFTWARE=1 WINEDEBUG=-all gdb -batch -x ../tools/cmds.gdb --args $WINE hamsterball.exe > ../gdb.log 2>&1 || true
-          tail -30 ../gdb.log; ls /usr/lib/wine /usr/lib/i386-linux-gnu/wine > ../wine_ls.txt 2>&1 || true
-          ls -la /tmp/init.bin || true
-          cp /tmp/init.bin ../init.bin || true
+          gcc -O2 -o snap tools/snap.c
+          ok=0
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            pkill -f hamsterball.exe || true; pkill wineserver || true; sleep 2
+            (cd game && wine hamsterball.exe > ../wine_$i.log 2>&1 &)
+            ./snap init_$i.bin 60 2>&1 | tee -a snap.log
+            r=${PIPESTATUS[0]}
+            echo "attempt $i -> $r" | tee -a snap.log
+            if [ "$r" = "0" ]; then cp init_$i.bin init.bin; ok=1; break; fi
+          done
+          echo "ok=$ok" | tee -a snap.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: init
           path: |
             init.bin
-            gdb.log
-            wine_ls.txt
+            init_*.bin
+            snap.log
+            wine_1.log
