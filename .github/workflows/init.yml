@@ -22,10 +22,11 @@ jobs:
           wine reg add 'HKCU\Software\Wine\Explorer\Desktops' /v Default /d 1024x768 /f || true
           cd game
           sudo sysctl -w kernel.yama.ptrace_scope=0 || true
-          WINE=$(which wine)
-          echo "wine=$WINE"; file $(readlink -f $WINE) || true
-          timeout 240 sudo -E env DISPLAY=:99 WINEPREFIX=$WINEPREFIX LIBGL_ALWAYS_SOFTWARE=1 WINEDEBUG=-all gdb -batch -x ../tools/cmds.gdb --args $WINE hamsterball.exe > ../gdb.log 2>&1 || true
-          tail -30 ../gdb.log
+          WINE=$(ls /usr/lib/wine/wine /usr/lib/i386-linux-gnu/wine/wine /usr/lib/wine/wine32 2>/dev/null | head -1)
+          echo "wine=$WINE"; ls -la /usr/lib/wine /usr/lib/i386-linux-gnu/wine 2>&1 | head -20; file $WINE || true
+          export WINELOADER=$WINE
+          timeout 240 sudo -E env DISPLAY=:99 WINELOADER=$WINE WINEPREFIX=$WINEPREFIX LIBGL_ALWAYS_SOFTWARE=1 WINEDEBUG=-all gdb -batch -x ../tools/cmds.gdb --args $WINE hamsterball.exe > ../gdb.log 2>&1 || true
+          tail -30 ../gdb.log; ls /usr/lib/wine /usr/lib/i386-linux-gnu/wine > ../wine_ls.txt 2>&1 || true
           ls -la /tmp/init.bin || true
           cp /tmp/init.bin ../init.bin || true
       - uses: actions/upload-artifact@v4
@@ -35,3 +36,4 @@ jobs:
           path: |
             init.bin
             gdb.log
+            wine_ls.txt
